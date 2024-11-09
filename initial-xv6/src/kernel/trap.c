@@ -68,6 +68,73 @@ void usertrap(void)
   {
     // ok
   }
+  // Added to implement COW - start
+  else if (r_scause() == 13)
+  {
+    uint64 fault_addr = r_stval();
+
+    if (fault_addr >= MAXVA)
+    {
+      printf("usertrap(): Invalid fault address %p for pid=%d\n", fault_addr, p->pid);
+      setkilled(p);
+    }
+    else
+    {
+      pte_t *pte = walk(p->pagetable, fault_addr, 0);
+      if (pte == 0)
+      {
+        printf("usertrap(): walk() returned NULL for fault_addr=%p, pid=%d\n", fault_addr, p->pid);
+        setkilled(p);
+      }
+      else if ((*pte & PTE_COW) && (*pte & PTE_V) && (*pte & PTE_U))
+      {
+        if (cow_duplicate_page(pte) < 0)
+        {
+          printf("usertrap(): failed to duplicate COW page at %p for pid=%d\n", fault_addr, p->pid);
+          setkilled(p);
+        }
+      }
+      else
+      {
+        printf("usertrap(): page fault at %p with invalid permissions, pid=%d\n", fault_addr, p->pid);
+        printf("            PTE flags: %p\n", *pte);
+        setkilled(p);
+      }
+    }
+  }
+  else if (r_scause() == 15)
+  {
+    uint64 fault_addr = r_stval();
+    if (fault_addr >= MAXVA)
+    {
+      printf("usertrap(): failed to duplicate COW page at %p for pid=%d\n", fault_addr, p->pid);
+      setkilled(p);
+    }
+    else{
+    pte_t *pte = walk(p->pagetable, fault_addr, 0);
+    if (pte == 0)
+    {
+      printf("usertrap(): walk() returned NULL for fault_addr=%p, pid=%d\n", fault_addr, p->pid);
+      setkilled(p);
+    }
+    else if (!(*pte & PTE_COW))
+    {
+      printf("usertrap(): page fault at %p is not COW, pid=%d\n", fault_addr, p->pid);
+      printf("            PTE flags: %p\n", *pte); // Print the PTE flags for more insight
+      setkilled(p);
+    }
+    else
+    {
+      // Handle Copy-on-Write page duplication
+      if (cow_duplicate_page(pte) < 0)
+      {
+        printf("usertrap(): failed to duplicate COW page at %p for pid=%d\n", fault_addr, p->pid);
+        setkilled(p);
+      }
+    }
+    }
+  }
+  // Added to implement COW - end
   else
   {
     printf("usertrap(): unexpected scause %p pid=%d\n", r_scause(), p->pid);

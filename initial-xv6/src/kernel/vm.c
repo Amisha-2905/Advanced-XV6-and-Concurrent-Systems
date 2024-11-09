@@ -309,27 +309,31 @@ void uvmfree(pagetable_t pagetable, uint64 sz)
 // physical memory.
 // returns 0 on success, -1 on failure.
 // frees any allocated pages on failure.
+
+// Added to implement COW - start
 int uvmcopy(pagetable_t old, pagetable_t new, uint64 sz)
 {
   pte_t *pte;
   uint64 pa, i;
   uint flags;
-  char *mem;
 
   for (i = 0; i < sz; i += PGSIZE)
   {
     if ((pte = walk(old, i, 0)) == 0)
+    {
       panic("uvmcopy: pte should exist");
+    }
     if ((*pte & PTE_V) == 0)
+    {
       panic("uvmcopy: page not present");
+    }
     pa = PTE2PA(*pte);
     flags = PTE_FLAGS(*pte);
-    if ((mem = kalloc()) == 0)
-      goto err;
-    memmove(mem, (char *)pa, PGSIZE);
-    if (mappages(new, i, PGSIZE, (uint64)mem, flags) != 0)
+    flags &= ~PTE_W;
+    flags |= PTE_COW;
+    sfence_vma();
+    if (map_shared_page(new, flags, i, pa) != 0)
     {
-      kfree(mem);
       goto err;
     }
   }
@@ -339,6 +343,7 @@ err:
   uvmunmap(new, 0, i / PGSIZE, 1);
   return -1;
 }
+// Added to implement COW - end
 
 // mark a PTE invalid for user access.
 // used by exec for the user stack guard page.
@@ -362,9 +367,29 @@ int copyout(pagetable_t pagetable, uint64 dstva, char *src, uint64 len)
   while (len > 0)
   {
     va0 = PGROUNDDOWN(dstva);
+    // Added to implement COW - start
+    if (va0 >= MAXVA || va0 == 0)
+    {
+      return -1;
+    }
+    pte_t *pte = walk(pagetable, va0, 0);
+    if (pte == 0 || !(*pte & PTE_U) || !(*pte & PTE_V))
+    {
+      return -1;
+    }
+    else if (*pte & PTE_COW)
+    {
+      if (cow_duplicate_page(pte) < 0)
+      {
+        return -1;
+      }
+    }
+    // Added to implement COW - end
     pa0 = walkaddr(pagetable, va0);
     if (pa0 == 0)
+    {
       return -1;
+    }
     n = PGSIZE - (dstva - va0);
     if (n > len)
       n = len;
@@ -376,6 +401,25 @@ int copyout(pagetable_t pagetable, uint64 dstva, char *src, uint64 len)
   }
   return 0;
 }
+
+// Added to implement COW - start
+int cow_duplicate_page(pte_t *pte)
+{
+  uint64 new_add = (uint64)kalloc();
+  if (new_add == 0)
+  {
+    return -1;
+  }
+  uint64 old_add = PTE2PA(*pte);
+  memmove((void *)new_add, (void *)old_add, PGSIZE);
+  kfree((void *)old_add);
+  *pte = PA2PTE(new_add);
+  *pte |= PTE_R | PTE_W | PTE_X;
+  *pte |= PTE_V | PTE_U;
+  *pte &= ~PTE_COW;
+  return 0;
+}
+// Added to implement COW - end
 
 // Copy from user to kernel.
 // Copy len bytes to dst from virtual address srcva in a given page table.
