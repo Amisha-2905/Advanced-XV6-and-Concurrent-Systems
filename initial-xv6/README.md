@@ -95,6 +95,8 @@ The `usertrap` function has been modified to handle specific page faults caused 
 - **Forking a Process:** After a fork, both the parent and child processes share memory pages. Pages are marked as COW and have their `ref_count` incremented.
 - **Writing to a Shared Page:** When a process writes to a COW page, the page fault handler duplicates the page for the writing process. The original page’s `ref_count` is decremented, and the new page is assigned to the process.
 
+Taken help from ChatGPT: https://chatgpt.com/share/6730bda1-989c-8011-af43-cd83c27b9a7b
+
 ## Files Modified
 - `kalloc.c`: Added the `page_info` structure, `page_references` array, and updated `kalloc`, `kfree`, and `map_shared_page` to manage COW and reference counting.
 - `riscv.h`: Added the `PTE_COW` flag for marking pages as Copy-on-Write.
