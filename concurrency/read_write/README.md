@@ -125,3 +125,6 @@ The program includes several error-handling mechanisms:
 - Checks for valid integer input.
 - Memory allocation checks and dynamic resizing of the request buffer.
 - Tolerance handling to cancel requests that are not serviced in time.
+
+## License
+This project is open-source and available under the MIT License.
