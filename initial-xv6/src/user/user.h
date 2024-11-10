@@ -23,6 +23,10 @@ char* sbrk(int);
 int sleep(int);
 int uptime(void);
 int waitx(int*, int* /*wtime*/, int* /*rtime*/);
+// Added to count number of page faults for COW - start
+int get_page_fault_count(void);
+int reset_page_fault_count(void);
+// Added to count number of page faults for COW - end
 
 // ulib.c
 int stat(const char*, struct stat*);

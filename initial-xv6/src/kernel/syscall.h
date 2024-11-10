@@ -21,3 +21,7 @@
 #define SYS_mkdir  20
 #define SYS_close  21
 #define SYS_waitx  22
+// Added to count number of page faults for COW - start
+#define SYS_get_page_fault_count  23
+#define SYS_reset_page_fault_count  24
+// Added to count number of page faults for COW - end

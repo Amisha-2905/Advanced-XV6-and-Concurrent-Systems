@@ -37,3 +37,7 @@ entry("sbrk");
 entry("sleep");
 entry("uptime");
 entry("waitx");
+# Added to count number of page faults for COW - start
+entry("get_page_fault_count");
+entry("reset_page_fault_count");
+# Added to count number of page faults for COW - end

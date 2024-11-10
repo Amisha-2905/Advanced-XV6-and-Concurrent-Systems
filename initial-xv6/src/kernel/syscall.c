@@ -102,6 +102,10 @@ extern uint64 sys_link(void);
 extern uint64 sys_mkdir(void);
 extern uint64 sys_close(void);
 extern uint64 sys_waitx(void);
+// Added to count number of page faults for COW - start
+extern uint64 sys_get_page_fault_count(void);
+extern uint64 sys_reset_page_fault_count(void);
+// Added to count number of page faults for COW - end
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -128,6 +132,10 @@ static uint64 (*syscalls[])(void) = {
 [SYS_mkdir]   sys_mkdir,
 [SYS_close]   sys_close,
 [SYS_waitx]   sys_waitx,
+// Added to count number of page faults for COW - start
+[SYS_get_page_fault_count]    sys_get_page_fault_count,
+[SYS_reset_page_fault_count]   sys_reset_page_fault_count,
+// Added to count number of page faults for COW - end
 };
 
 void

@@ -11,6 +11,10 @@ uint ticks;
 
 extern char trampoline[], uservec[], userret[];
 
+// Added to count number of page faults for COW - start
+int total_page_fault_count = 0;
+// Added to count number of page faults for COW - end
+
 // in kernelvec.S, calls kerneltrap().
 void kernelvec();
 
@@ -80,6 +84,8 @@ void usertrap(void)
     }
     else
     {
+      p->page_fault_count++;
+      total_page_fault_count++;
       pte_t *pte = walk(p->pagetable, fault_addr, 0);
       if (pte == 0)
       {
@@ -110,28 +116,31 @@ void usertrap(void)
       printf("usertrap(): failed to duplicate COW page at %p for pid=%d\n", fault_addr, p->pid);
       setkilled(p);
     }
-    else{
-    pte_t *pte = walk(p->pagetable, fault_addr, 0);
-    if (pte == 0)
-    {
-      printf("usertrap(): walk() returned NULL for fault_addr=%p, pid=%d\n", fault_addr, p->pid);
-      setkilled(p);
-    }
-    else if (!(*pte & PTE_COW))
-    {
-      printf("usertrap(): page fault at %p is not COW, pid=%d\n", fault_addr, p->pid);
-      printf("            PTE flags: %p\n", *pte); // Print the PTE flags for more insight
-      setkilled(p);
-    }
     else
     {
-      // Handle Copy-on-Write page duplication
-      if (cow_duplicate_page(pte) < 0)
+      p->page_fault_count++;
+      total_page_fault_count++;
+      pte_t *pte = walk(p->pagetable, fault_addr, 0);
+      if (pte == 0)
       {
-        printf("usertrap(): failed to duplicate COW page at %p for pid=%d\n", fault_addr, p->pid);
+        printf("usertrap(): walk() returned NULL for fault_addr=%p, pid=%d\n", fault_addr, p->pid);
         setkilled(p);
       }
-    }
+      else if (!(*pte & PTE_COW))
+      {
+        printf("usertrap(): page fault at %p is not COW, pid=%d\n", fault_addr, p->pid);
+        printf("            PTE flags: %p\n", *pte); // Print the PTE flags for more insight
+        setkilled(p);
+      }
+      else
+      {
+        // Handle Copy-on-Write page duplication
+        if (cow_duplicate_page(pte) < 0)
+        {
+          printf("usertrap(): failed to duplicate COW page at %p for pid=%d\n", fault_addr, p->pid);
+          setkilled(p);
+        }
+      }
     }
   }
   // Added to implement COW - end

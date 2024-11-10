@@ -108,3 +108,20 @@ sys_waitx(void)
     return -1;
   return ret;
 }
+
+// Added to count number of page faults for COW - start
+uint64
+sys_get_page_fault_count(void)
+{
+  struct proc *p = myproc();
+  return p->page_fault_count;
+}
+
+uint64
+sys_reset_page_fault_count(void)
+{
+  struct proc *p = myproc();
+  p->page_fault_count = 0;
+  return 0;
+}
+// Added to count number of page faults for COW - end
